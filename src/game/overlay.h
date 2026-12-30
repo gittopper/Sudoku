@@ -75,6 +75,9 @@ struct SudokuCell {
     const std::set<int>& possibles() const {
         return possibles_;
     }
+    std::vector<int> possiblesAsVector() const {
+        return std::vector<int>{possibles_.begin(), possibles_.end()};
+    }
     void togglePossible(int p) {
         if(hasDigit()) {
             return;
@@ -319,8 +322,11 @@ private:
         for(auto& [p, v]: digits) {
             if (v.size() == 1) {
                 auto& vv = v[0];
-                vv.c->setDigit(p);
-                vv.c->setPossibles({p});
+                if (!vv.c->hasDigit()) {
+                    cleaned = true;
+                    vv.c->setDigit(p);
+                    vv.c->setPossibles({p});
+                }
                 cleaned |= cleanAround(vv.x, vv.y, p);
             }
             if (v.size() > 1 && v.size() <= 3) {

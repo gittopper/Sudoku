@@ -34,7 +34,7 @@ function buildABI() {
     cmake --install . --prefix $THRD_PARTY_INSTALL_DIR/$build_type/$abi
 }
 
-function builFlavours() {
+function buildFlavours() {
     flavour=$1
     mkdir -p $THRD_PARTY_INSTALL_DIR/$flavour
     mkdir -p $SCRIPT_DIR/SFML/build/$flavour
@@ -43,6 +43,6 @@ function builFlavours() {
     buildABI 'arm64-v8a' $flavour
 }
 
-builFlavours Debug
-builFlavours Release
-builFlavours RelWithDebInfo
+buildFlavours Debug
+buildFlavours Release
+#builFlavours RelWithDebInfo

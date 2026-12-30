@@ -24,7 +24,7 @@ void Overlay::resize() {
     overlay_ = std::make_shared<Sprite>(w, h, Color(0, 0, 0, 0));
 
     font_->setFontSize(game_data_.camera_.width() / 10);
-    Color green{0, 255, 0, 255};
+    Color green{255, 255, 255, 255};
     font_->setColor(green);
 
     int big_numbers_height = 0;
@@ -145,7 +145,7 @@ void Overlay::renderDigits(Sprite& overlay) {
     int shift_y = padding - text_shift_y;
     float oversize = 0.2;
     big_numbers_.clear();
-    Color green{0, 255, 0, 255};
+    Color green{255, 255, 255, 255};
     font_->setColor(green);
     int advance = digits_start_x;
     for(int i = 1; i <= sudoku_.numDigits(); ++i) {
@@ -295,19 +295,29 @@ void Overlay::renderOverlay() {
             if (cell.hasDigit()) {
                 auto text = Font::convertToUtf32(std::to_string(cell.digit()));
                 auto rect = big_font_->getTextRect(text);
-                Color c(0, 255, 0, 255);
-                big_font_->setColor(c);
                 big_font_->renderText(*overlay_, cell_width * (x + 0.5) - rect.width * 0.5 + sudokuRect_.x,
                                       cell_width * (y + 0.5) - rect.height * 0.5 + sudokuRect_.y, text);
             } else {
+                auto possibles = cell.possiblesAsVector();
                 int i = 0;
-                auto small_rect = small_font_->getTextRect(Font::convertToUtf32("1"));
-                for(auto& d: cell.possibles()) {
-                    auto text = Font::convertToUtf32(std::to_string(d));
-                    int num_row = cell_width / small_rect.width - 1;
-                    small_font_->renderText(*overlay_, cell_width * x + small_rect.width * (i % num_row + 0.2) + sudokuRect_.x,
-                                            cell_width * y + small_rect.height  / 1.5 * (i / num_row) + sudokuRect_.y, text);
-                    ++i;
+                int row = 0;
+                while(i < possibles.size()) {
+                    std::string text;
+                    Rect2D trect;
+                    int padding = cell_width * 0.05;
+                    while(i < possibles.size()) {
+                        auto wider_text = text + std::to_string(possibles[i]);
+                        auto utf_text = Font::convertToUtf32(wider_text);
+                        trect = small_font_->getTextRect(utf_text);
+                        if (trect.x + trect.width + padding * 2 > cell_width) {
+                            break;
+                        }
+                        text = wider_text;
+                        ++i;
+                    }
+                    small_font_->renderText(*overlay_, cell_width * x + sudokuRect_.x + trect.x + padding,
+                                            cell_width * y + row * trect.height + sudokuRect_.y, Font::convertToUtf32(text));
+                    ++row;
                 }
             }
         }
