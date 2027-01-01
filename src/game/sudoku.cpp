@@ -182,6 +182,8 @@ void Sudoku::fowardPoint() {
 }
 
 void Sudoku::actualize() {
+    resetAllPossibles();
+    actualizeAllBlocks();
     actualizeAllBlocks();
 }
 
@@ -220,7 +222,6 @@ void Sudoku::excludeOnePossibles() {
 }
 
 bool Sudoku::actualizeAllBlocks() {
-    resetAllPossibles();
     for(int x = 0; x < width_; ++x){
         for(int y = 0; y < height_; ++y){
             auto& c = cell(x, y);
@@ -255,6 +256,9 @@ std::map<int, std::vector<Sudoku::CellInfo>> Sudoku::getPossiblesForBlock(int i,
         for(int y = 0; y < 3; ++y) {
             auto yy = y + j * 3;
             auto& c = cell(xx, yy);
+            if (c.hasDigit()) {
+                continue;
+            }
             for(auto p : c.possibles()) {
                 auto it = possibles.find(p);
                 if (it == possibles.end()) {
@@ -272,7 +276,7 @@ bool Sudoku::cleanNarrowPossibles(int p , const std::vector<CellInfo>& v) {
     bool cleaned = false;
     if (v.size() == 1) {
         auto& vv = v[0];
-        if (vv.c->possibles() != std::set<int>{p}) {
+        if (vv.c->possibles().size() != 1) {
             cleaned = true;
         }
         vv.c->setPossibles({p});
