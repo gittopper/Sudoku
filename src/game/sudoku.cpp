@@ -56,10 +56,10 @@ void Sudoku::init(int w, int h)
     height_ = h;
     cells_.clear();
     cells_.resize(width_ * height_);
-    fill();
+    resetAllPossibles();
 }
 
-void Sudoku::fill() {
+void Sudoku::resetAllPossibles() {
     for(int i = 1; i <= num_digits_; ++i) {
         all_possibles_.insert(i);
     }
@@ -182,15 +182,6 @@ void Sudoku::fowardPoint() {
 }
 
 void Sudoku::actualize() {
-    fill();
-    for(int x = 0; x < width_; ++x){
-        for(int y = 0; y < height_; ++y){
-            auto& c = cell(x, y);
-            if(c.hasDigit()) {
-                cleanAround(x, y, c.digit());
-            }
-        }
-    }
     actualizeAllBlocks();
 }
 
@@ -218,6 +209,15 @@ void Sudoku::greedySet() {
 }
 
 bool Sudoku::actualizeAllBlocks() {
+    resetAllPossibles();
+    for(int x = 0; x < width_; ++x){
+        for(int y = 0; y < height_; ++y){
+            auto& c = cell(x, y);
+            if(c.hasDigit()) {
+                cleanAround(x, y, c.digit());
+            }
+        }
+    }
     bool cleaned = false;
     for(int x = 0; x < 3; ++x) {
         for(int y = 0; y < 3; ++y) {
@@ -227,70 +227,165 @@ bool Sudoku::actualizeAllBlocks() {
     return cleaned;
 }
 
-bool Sudoku::actualizeBlock(int i, int j) {
-
-    std::map<int, std::vector<CellInfo>> digits;
+std::map<int, std::vector<Sudoku::CellInfo>> Sudoku::getPossiblesForBlock(int i, int j) {
+    std::map<int, std::vector<CellInfo>> possibles;
     for(int x = 0; x < 3; ++x) {
         auto xx = x + i * 3;
         for(int y = 0; y < 3; ++y) {
             auto yy = y + j * 3;
             auto& c = cell(xx, yy);
             for(auto p : c.possibles()) {
-                auto it = digits.find(p);
-                if (it == digits.end()) {
-                    digits[p] = {CellInfo{xx, yy, &c}};
+                auto it = possibles.find(p);
+                if (it == possibles.end()) {
+                    possibles[p] = {CellInfo{xx, yy, &c}};
                 } else {
-                    digits[p].push_back(CellInfo{xx, yy, &c});
+                    possibles[p].push_back(CellInfo{xx, yy, &c});
                 }
+            }
+        }
+    }
+    return possibles;
+}
+
+bool Sudoku::cleanNarrowPossibles(int p , const std::vector<CellInfo>& v) {
+    bool cleaned = false;
+    if (v.size() == 1) {
+        auto& vv = v[0];
+        if (vv.c->possibles() != std::set<int>{p}) {
+            cleaned = true;
+        }
+        vv.c->setPossibles({p});
+        cleaned |= cleanAround(vv.x, vv.y, p);
+        if(cleaned) {
+            return true;
+        }
+    }
+    if (v.size() > 1 && v.size() <= 3) {
+        Box2DInt bbox;
+        for(auto& vv: v) {
+            bbox.update(vv.x, vv.y);
+        }
+        if (bbox.width() == 1) {
+            int yy = bbox.min_y / 3;
+            for(int y = 0; y < numDigits(); ++y) {
+                if (y / 3 != yy) {
+                    cleaned |= cell(bbox.min_x, y).cleanPossible(p);
+                }
+            }
+            if(cleaned) {
+                return true;
+            }
+        }
+        if (bbox.height() == 1) {
+            int xx = bbox.min_x / 3;
+            for(int x = 0; x < numDigits(); ++x) {
+                if (x / 3 != xx) {
+                    cleaned |= cell(x, bbox.min_y).cleanPossible(p);
+                }
+            }
+            if(cleaned) {
+                return true;
+            }
+        }
+    }
+    return cleaned;
+}
+
+bool Sudoku::actualizeBlock(int i, int j) {
+
+    bool cleaned = false;
+    bool any_cleaned = false;
+    do{
+        cleaned = false;
+        auto possibles = getPossiblesForBlock(i, j);
+        for(auto& [p, v]: possibles) {
+            if(cleanNarrowPossibles(p, v)) {
+                cleaned = true;
+                any_cleaned = true;
+                break;
+            }
+        }
+    } while(cleaned);
+    do{
+        cleaned = false;
+        cleaned |= actualizePairs2(getPossiblesForBlock(i, j));
+        any_cleaned |= cleaned;
+    } while(cleaned);
+    do{
+        cleaned = false;
+        cleaned |= actualizePairs3(getPossiblesForBlock(i, j));
+        any_cleaned |= cleaned;
+    } while(cleaned);
+    do{
+        cleaned = false;
+        cleaned |= narrowBlock(i, j);
+        any_cleaned |= cleaned;
+    } while(cleaned);
+    return any_cleaned;
+}
+
+bool Sudoku::narrowBlock(int i, int j) {
+    std::set<int> idxs;
+    for(int x = 0; x < 3; ++x) {
+        auto xx = x + i * 3;
+        for(int y = 0; y < 3; ++y) {
+            auto yy = y + j * 3;
+            if (!cell(xx, yy).hasDigit()) {
+                idxs.insert(idx(xx, yy));
+            }
+        }
+    }
+    struct CellsPair {
+        std::set<int> pair;
+        std::set<int> possibles;
+    };
+    std::vector<CellsPair> pairs;
+    CellsPair cp;
+    for(auto idx1: idxs) {
+        for(auto idx2: idxs) {
+            if (idx1 == idx2) {
+                continue;
+            }
+            cp.possibles = cells_[idx1].possibles();
+            cp.possibles.insert(cells_[idx2].possibles().begin(), cells_[idx2].possibles().end());
+            if(cp.possibles.size() == 2) {
+                cp.pair = {idx1, idx2};
+                pairs.emplace_back(cp);
             }
         }
     }
     bool cleaned = false;
-    for(auto& [p, v]: digits) {
-        if (v.size() == 1) {
-            auto& vv = v[0];
-            cleaned |= cleanAround(vv.x, vv.y, p);
-        }
-        if (v.size() > 1 && v.size() <= 3) {
-            Box2DInt bbox;
-            for(auto& vv: v) {
-                bbox.update(vv.x, vv.y);
-            }
-            if (bbox.width() == 1) {
-                int yy = bbox.min_y / 3;
-                for(int y = 0; y < numDigits(); ++y) {
-                    if (y / 3 != yy) {
-                        cleaned |= cell(bbox.min_x, y).cleanPossible(p);
+    for(auto p: pairs) {
+        for(auto idx: idxs) {
+            if (p.pair.find(idx) == p.pair.end()) {
+                for(auto pp: p.possibles) {
+                    auto& cell = cells_[idx];
+                    if(cell.hasPossible(pp)) {
+                        cleaned = true;
+                        cell.cleanPossible(pp);
                     }
                 }
-            }
-            if (bbox.height() == 1) {
-                int xx = bbox.min_x / 3;
-                for(int x = 0; x < numDigits(); ++x) {
-                    if (x / 3 != xx) {
-                        cleaned |= cell(x, bbox.min_y).cleanPossible(p);
-                    }
+                if (cleaned) {
+                    return true;
                 }
             }
         }
     }
-    cleaned |= actualizePairs2(digits);
-    //cleaned |= actualizePairs3(digits);
     return cleaned;
 }
 
 bool Sudoku::actualizePairs2(const  std::map<int, std::vector<CellInfo>>& digits) {
     std::set<int> cells;
-    bool cleaned = false;
-    auto modify2=[&cleaned](SudokuCell& c, const std::set<int>& possibles) {
+    auto modify2=[](SudokuCell& c, const std::set<int>& possibles) {
         std::set<int> new_possibles;
         for(auto p: c.possibles()) {
             if (possibles.find(p) != possibles.end()) {
                 new_possibles.insert(p);
             }
         }
-        cleaned |= c.possibles().size() != new_possibles.size();
+        bool cleaned = c.possibles().size() != new_possibles.size();
         c.setPossibles(new_possibles);
+        return cleaned;
     };
     for(const auto& [p1, v1]: digits) {
         if(v1.size() != 2) {
@@ -307,28 +402,30 @@ bool Sudoku::actualizePairs2(const  std::map<int, std::vector<CellInfo>>& digits
             cells.insert(idx(v2[1].x, v2[1].y));
             if(cells.size() == 2) {
                 std::set<int> possibles{p1, p2};
-                modify2(*v1[0].c, possibles);
-                modify2(*v1[1].c, possibles);
-                modify2(*v2[0].c, possibles);
-                modify2(*v2[1].c, possibles);
+                if (modify2(*v1[0].c, possibles)
+                || modify2(*v1[1].c, possibles)
+                || modify2(*v2[0].c, possibles)
+                    || modify2(*v2[1].c, possibles)){
+                    return true;
+                }
             }
         }
     }
-    return cleaned;
+    return false;
 }
 
 bool Sudoku::actualizePairs3(const  std::map<int, std::vector<CellInfo>>& digits) {
     std::set<int> cells;
-    bool cleaned = false;
-    auto modify3=[&cleaned](SudokuCell& c, const std::set<int>& possibles) {
+    auto modify3=[](SudokuCell& c, const std::set<int>& possibles) -> bool {
         std::set<int> new_possibles;
         for(auto p: c.possibles()) {
             if (possibles.find(p) != possibles.end()) {
                 new_possibles.insert(p);
             }
         }
-        cleaned |= c.possibles().size() != new_possibles.size();
+        bool cleaned = c.possibles().size() != new_possibles.size();
         c.setPossibles(new_possibles);
+        return cleaned;
     };
     for(const auto& [p1, v1]: digits) {
         if(not (v1.size() > 1 && v1.size() <= 3)) {
@@ -343,25 +440,36 @@ bool Sudoku::actualizePairs3(const  std::map<int, std::vector<CellInfo>>& digits
                     continue;
                 }
                 cells.clear();
-                cells.insert(idx(v1[0].x, v1[0].y));
-                cells.insert(idx(v1[1].x, v1[1].y));
-                cells.insert(idx(v2[0].x, v2[0].y));
-                cells.insert(idx(v2[1].x, v2[1].y));
-                cells.insert(idx(v3[0].x, v3[0].y));
-                cells.insert(idx(v3[1].x, v3[1].y));
+                for(auto& vv: v1) {
+                    cells.insert(idx(vv.x, vv.y));
+                }
+                for(auto& vv: v2) {
+                    cells.insert(idx(vv.x, vv.y));
+                }
+                for(auto& vv: v3) {
+                    cells.insert(idx(vv.x, vv.y));
+                }
                 if(cells.size() == 3) {
                     std::set<int> possibles{p1, p2, p3};
-                    modify3(*v1[0].c, possibles);
-                    modify3(*v1[1].c, possibles);
-                    modify3(*v2[0].c, possibles);
-                    modify3(*v2[1].c, possibles);
-                    modify3(*v3[0].c, possibles);
-                    modify3(*v3[1].c, possibles);
+                    bool cleaned = false;
+                    for(auto& vv: v1) {
+                        cleaned |= modify3(*vv.c, possibles);
+                    }
+                    for(auto& vv: v2) {
+                        cleaned |= modify3(*vv.c, possibles);
+                    }
+                    for(auto& vv: v3) {
+                        cleaned |= modify3(*vv.c, possibles);
+                    }
+                    if (cleaned)
+                    {
+                        return true;
+                    }
                 }
             }
         }
     }
-    return cleaned;
+    return false;
 }
 
 }

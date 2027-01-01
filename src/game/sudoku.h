@@ -81,8 +81,6 @@ struct Sudoku {
     const SudokuCell& cell(int x, int y) const {
         return cells_[idx(x, y)];
     }
-    void fill();
-    bool cleanAround(int x, int y, int d);
     void actualize();
     bool tryToSetOneDigit();
     void greedySet();
@@ -101,8 +99,11 @@ struct Sudoku {
     }
 private:
     void init(int w, int h);
+    void resetAllPossibles();
+    bool cleanAround(int x, int y, int d);
     bool actualizeAllBlocks();
     bool actualizeBlock(int i, int j);
+    bool narrowBlock(int i, int j);
 
     struct CellInfo{
         int x;
@@ -110,6 +111,8 @@ private:
         SudokuCell* c;
     };
 
+    std::map<int, std::vector<CellInfo>> getPossiblesForBlock(int i, int j);
+    bool cleanNarrowPossibles(int p , const std::vector<CellInfo>& v);
     bool actualizePairs2(const  std::map<int, std::vector<CellInfo>>& digits);
     bool actualizePairs3(const  std::map<int, std::vector<CellInfo>>& digits);
 

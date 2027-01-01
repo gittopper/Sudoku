@@ -204,7 +204,9 @@ void Overlay::tap(int x, int y){
             return;
         }
         if (actButton_.isInside(x, y)) {
-            sudoku_.greedySet();
+            //sudoku_.greedySet();
+            sudoku_.tryToSetOneDigit();
+            sudoku_.actualize();
             sudoku_.storePoint();
         }
         if (resetButton_.isInside(x, y)) {
