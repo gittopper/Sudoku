@@ -8,8 +8,8 @@ Overlay::Overlay(IGame::GameStateData& game_data) : game_data_(game_data) {}
 void Overlay::setup() {
     sudoku_.setResourceManager(game_data_.resource_loader_);
     sudoku_.loadFromDump();
-    sudoku_.storePoint();
     sudoku_.actualize();
+    sudoku_.storePoint();
     auto font_mem_file = game_data_.resource_loader_->readFile("XI20.ttf");
     font_ = std::make_shared<Font>(font_mem_file);
     button_font_ = std::make_shared<Font>(font_mem_file);
@@ -204,10 +204,7 @@ void Overlay::tap(int x, int y){
             return;
         }
         if (actButton_.isInside(x, y)) {
-            sudoku_.setOneDigit();
-            if (actualize_) {
-                sudoku_.actualize();
-            }
+            sudoku_.greedySet();
             sudoku_.storePoint();
         }
         if (resetButton_.isInside(x, y)) {
@@ -244,9 +241,7 @@ void Overlay::tap(int x, int y){
                     }
                 }
             }
-            if (actualize_) {
-                sudoku_.actualize();
-            }
+            sudoku_.actualize();
         }
         if (small_numbers_[i].isInside(x, y))
         {
@@ -254,9 +249,7 @@ void Overlay::tap(int x, int y){
                 clicked_digit = true;
                 sudoku_.cell(tapped_x_, tapped_y_).togglePossible(i + 1);
             }
-            if (actualize_) {
-                sudoku_.actualize();
-            }
+            sudoku_.actualize();
         }
     }
     if (not clicked_digit && not sudokuRect_.isInside(x, y))

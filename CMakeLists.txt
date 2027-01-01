@@ -27,6 +27,8 @@ set(ARCADE_SOURCES
         ${GAME_SOURCES}/game/camera.h
         ${GAME_SOURCES}/game/overlay.cpp
         ${GAME_SOURCES}/game/overlay.h
+        ${GAME_SOURCES}/game/sudoku.cpp
+        ${GAME_SOURCES}/game/sudoku.h
         ${GAME_SOURCES}/game/gameconfig.h
         ${GAME_SOURCES}/game/game.cpp
         ${GAME_SOURCES}/game/game.h
