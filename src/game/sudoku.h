@@ -102,8 +102,12 @@ private:
     void resetAllPossibles();
     bool cleanAround(int x, int y, int d);
     bool actualizeAllBlocks();
+    void excludeOnePossibles();
     bool actualizeBlock(int i, int j);
-    bool narrowBlock(int i, int j);
+    std::set<int> get3x3NonDigits(int i, int j);
+    std::set<int> get9x1NonDigits(int x) const;
+    std::set<int> get1x9NonDigits(int y) const;
+    bool narrowBlock(const std::set<int>& idxs);
 
     struct CellInfo{
         int x;

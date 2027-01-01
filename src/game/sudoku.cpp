@@ -208,6 +208,17 @@ void Sudoku::greedySet() {
     } while(cleaned);
 }
 
+void Sudoku::excludeOnePossibles() {
+    for(int x = 0; x < width_; ++x){
+        for(int y = 0; y < height_; ++y){
+            auto& c = cell(x, y);
+            if(c.possibles().size() == 1 && !c.hasDigit()) {
+                cleanAround(x, y, *c.possibles().begin());
+            }
+        }
+    }
+}
+
 bool Sudoku::actualizeAllBlocks() {
     resetAllPossibles();
     for(int x = 0; x < width_; ++x){
@@ -218,12 +229,22 @@ bool Sudoku::actualizeAllBlocks() {
             }
         }
     }
+    excludeOnePossibles();
     bool cleaned = false;
     for(int x = 0; x < 3; ++x) {
         for(int y = 0; y < 3; ++y) {
             cleaned |= actualizeBlock(x, y);
         }
     }
+    excludeOnePossibles();
+    for(int x = 0; x < numDigits(); ++x) {
+        cleaned |= narrowBlock(get9x1NonDigits(x));
+    }
+    excludeOnePossibles();
+    for(int y = 0; y < numDigits(); ++y) {
+        cleaned |= narrowBlock(get1x9NonDigits(y));
+    }
+    excludeOnePossibles();
     return cleaned;
 }
 
@@ -318,13 +339,13 @@ bool Sudoku::actualizeBlock(int i, int j) {
     } while(cleaned);
     do{
         cleaned = false;
-        cleaned |= narrowBlock(i, j);
+        cleaned |= narrowBlock(get3x3NonDigits(i, j));
         any_cleaned |= cleaned;
     } while(cleaned);
     return any_cleaned;
 }
 
-bool Sudoku::narrowBlock(int i, int j) {
+std::set<int> Sudoku::get3x3NonDigits(int i, int j) {
     std::set<int> idxs;
     for(int x = 0; x < 3; ++x) {
         auto xx = x + i * 3;
@@ -335,6 +356,30 @@ bool Sudoku::narrowBlock(int i, int j) {
             }
         }
     }
+    return idxs;
+}
+
+std::set<int> Sudoku::get9x1NonDigits(int x) const {
+    std::set<int> idxs;
+    for(int y = 0; y < numDigits(); ++y) {
+        if (!cell(x, y).hasDigit()) {
+            idxs.insert(idx(x, y));
+        }
+    }
+    return idxs;
+}
+
+std::set<int> Sudoku::get1x9NonDigits(int y) const {
+    std::set<int> idxs;
+    for(int x = 0; x < numDigits(); ++x) {
+        if (!cell(x, y).hasDigit()) {
+            idxs.insert(idx(x, y));
+        }
+    }
+    return idxs;
+}
+
+bool Sudoku::narrowBlock(const std::set<int>& idxs) {
     struct CellsPair {
         std::set<int> pair;
         std::set<int> possibles;
